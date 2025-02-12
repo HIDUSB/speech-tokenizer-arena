@@ -19,13 +19,17 @@ class EncodecAdapter(BaseAdapter):
 
     @torch.no_grad()
     def encode(self, wav):
+        # processor expects numpy; keep things simple and cpu-side for the prep
         inputs = self.processor(raw_audio=wav.squeeze(0).cpu().numpy(),
                                  sampling_rate=24000, return_tensors="pt")
-        inputs = {k: v.to(self.device) for k, v in inputs.items()}
-        out = self.model.encode(inputs["input_values"], inputs["padding_mask"],
-                                 bandwidth=self.bandwidth)
-        # audio_codes: (batch, n_codebooks, T')
-        return out.audio_codes[0, 0]  # strip batch + chunk dims
+        input_values = inputs["input_values"].to(self.device)
+        padding_mask = inputs.get("padding_mask")
+        if padding_mask is not None:
+            padding_mask = padding_mask.to(self.device)
+        out = self.model.encode(input_values, padding_mask, bandwidth=self.bandwidth)
+        # audio_codes: (n_chunks, batch, n_codebooks, T')
+        # we pass single-chunk audio so just pick [0, 0]
+        return out.audio_codes[0, 0]
 
     @torch.no_grad()
     def decode(self, tokens):
