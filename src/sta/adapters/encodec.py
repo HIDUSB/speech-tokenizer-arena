@@ -33,9 +33,11 @@ class EncodecAdapter(BaseAdapter):
 
     @torch.no_grad()
     def decode(self, tokens):
-        codes = tokens.unsqueeze(0).unsqueeze(0)  # (1, 1, n_q, T')
+        # tokens: (n_q, T') -> encodec expects (n_chunks, batch, n_q, T')
+        codes = tokens.unsqueeze(0).unsqueeze(0).to(self.device)
         out = self.model.decode(codes, [None])
-        return out.audio_values.squeeze(0).cpu()
+        wav = out.audio_values  # (batch, 1, T)
+        return wav.squeeze(0).cpu()
 
     @property
     def info(self):
