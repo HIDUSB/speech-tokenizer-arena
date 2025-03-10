@@ -43,14 +43,13 @@ class DACAdapter(BaseAdapter):
     @property
     def info(self):
         n_q = self.n_quantizers or self.model.n_codebooks
+        frame_rate = self.model.sample_rate / self.model.hop_length
+        bits_per_code = (self.model.codebook_size - 1).bit_length()
         return CodecInfo(
             name=self.name,
             sample_rate=self.model.sample_rate,
             n_codebooks=n_q,
             codebook_size=self.model.codebook_size,
-            frame_rate_hz=self.model.sample_rate / self.model.hop_length,
-            bitrate_kbps=(
-                n_q * (self.model.sample_rate / self.model.hop_length)
-                * (self.model.codebook_size.bit_length() - 1) / 1000.0
-            ),
+            frame_rate_hz=frame_rate,
+            bitrate_kbps=n_q * frame_rate * bits_per_code / 1000.0,
         )
