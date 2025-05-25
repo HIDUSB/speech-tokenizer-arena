@@ -4,6 +4,17 @@ from __future__ import annotations
 import torch
 
 
+def codebook_utilization(tokens: torch.Tensor, codebook_size: int) -> float:
+    """Fraction of distinct codebook entries actually used, averaged over layers."""
+    if tokens.ndim == 1:
+        tokens = tokens.unsqueeze(0)
+    frac = []
+    for q in range(tokens.size(0)):
+        used = tokens[q].flatten().unique().numel()
+        frac.append(used / codebook_size)
+    return sum(frac) / len(frac)
+
+
 def codebook_entropy(tokens: torch.Tensor, codebook_size: int) -> float:
     """Bits-per-code entropy, averaged across quantizer layers.
 
