@@ -27,6 +27,7 @@ class WavTokenizerAdapter(BaseAdapter):
         x = wav.to(self.device)
         if x.ndim == 1:
             x = x.unsqueeze(0)
+        # TODO: upstream encode_infer expects exactly 24k mono; add resample
         bandwidth_id = torch.tensor([0]).to(self.device)
         _, codes = self.model.encode_infer(x, bandwidth_id=bandwidth_id)
         return codes[0]  # (n_q=1, T')
