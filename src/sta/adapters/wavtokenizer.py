@@ -6,6 +6,7 @@ makes it tiny compared to multi-codebook RVQ codecs like Encodec or DAC.
 from __future__ import annotations
 
 import torch
+import torchaudio
 
 from .base import BaseAdapter, CodecInfo
 
@@ -23,11 +24,13 @@ class WavTokenizerAdapter(BaseAdapter):
         self.model.eval()
 
     @torch.no_grad()
-    def encode(self, wav):
+    def encode(self, wav, input_sr: int = 24000):
         x = wav.to(self.device)
         if x.ndim == 1:
             x = x.unsqueeze(0)
-        # TODO: upstream encode_infer expects exactly 24k mono; add resample
+        # upstream encode_infer requires mono @ 24 kHz — enforce here
+        if input_sr != 24000:
+            x = torchaudio.functional.resample(x, input_sr, 24000)
         bandwidth_id = torch.tensor([0]).to(self.device)
         _, codes = self.model.encode_infer(x, bandwidth_id=bandwidth_id)
         return codes[0]  # (n_q=1, T')
