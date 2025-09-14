@@ -7,15 +7,18 @@ import torch
 import torchaudio
 
 
-def load_audio(path: str | Path, target_sr: int) -> torch.Tensor:
-    """Load a mono waveform at target_sr. Returns (1, T) float32 in [-1, 1]."""
+def load_audio(path: str | Path, target_sr: int, mono: bool = True) -> torch.Tensor:
+    """Load a waveform at target_sr. Returns (C, T) float32 in [-1, 1].
+
+    mono=True downmixes to 1 channel; mono=False preserves multichannel input.
+    """
     wav, sr = torchaudio.load(str(path))
-    if wav.size(0) > 1:
-        # downmix to mono
+    if mono and wav.size(0) > 1:
         wav = wav.mean(dim=0, keepdim=True)
     if sr != target_sr:
         wav = torchaudio.functional.resample(wav, sr, target_sr)
-    return wav.float()
+    # clamp to avoid integer-overflow looking peaks from 16-bit PCM rounding
+    return wav.float().clamp(-1.0, 1.0)
 
 
 def save_audio(path: str | Path, wav: torch.Tensor, sr: int) -> None:
