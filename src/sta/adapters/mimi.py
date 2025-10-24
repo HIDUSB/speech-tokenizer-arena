@@ -22,10 +22,27 @@ class MimiAdapter(BaseAdapter):
         self.fe = AutoFeatureExtractor.from_pretrained("kyutai/mimi")
         self.n_codebooks = n_codebooks
 
-    # TODO: mimi supports streaming encode; wire that up eventually
     @torch.no_grad()
     def encode(self, wav):
         inputs = self.fe(raw_audio=wav.squeeze(0).cpu().numpy(),
                           sampling_rate=24000, return_tensors="pt").to(self.device)
         out = self.model.encode(inputs["input_values"], num_quantizers=self.n_codebooks)
         return out.audio_codes[0]  # (n_q, T')
+
+    @torch.no_grad()
+    def decode(self, tokens):
+        codes = tokens.unsqueeze(0).to(self.device)
+        out = self.model.decode(codes)
+        return out.audio_values.squeeze(0).cpu()
+
+    @property
+    def info(self):
+        # mimi: 12.5 Hz frame rate per codebook, 2048-entry codebook
+        return CodecInfo(
+            name=self.name,
+            sample_rate=24000,
+            n_codebooks=self.n_codebooks,
+            codebook_size=2048,
+            frame_rate_hz=12.5,
+            bitrate_kbps=self.n_codebooks * 12.5 * 11 / 1000.0,
+        )
