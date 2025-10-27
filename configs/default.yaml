@@ -1,0 +1,22 @@
+# Default benchmark configuration.
+audio_dir: data/librispeech_samples
+output_dir: outputs/default
+
+codecs:
+  - encodec
+  - dac
+  - wavtokenizer
+  - mimi
+
+metrics:
+  - si_sdr
+  - lsd
+  - mcd
+  - codebook_entropy
+  - codebook_utilization
+  # perceptual metrics need extra deps, uncomment if you have them installed:
+  # - pesq
+  # - stoi
+
+device: cuda
+max_seconds: 10.0  # crop long clips so one slow codec doesn't dominate the wall clock
