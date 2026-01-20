@@ -1,6 +1,7 @@
 """Benchmark runner. Iterates adapters x samples x metrics and collects results."""
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
@@ -9,6 +10,8 @@ import torch
 
 from .adapters.base import BaseAdapter
 from .io.audio import load_audio
+
+log = logging.getLogger("sta.runner")
 
 
 @dataclass
@@ -26,8 +29,6 @@ def run_one(adapter: BaseAdapter, wav_path: Path, metric_fns: dict[str, Any],
         ref = ref[..., : int(max_seconds * info.sample_rate)]
     tokens = adapter.encode(ref)
     recon = adapter.decode(tokens)
-    # decoder may return slightly longer/shorter output due to upsampling —
-    # truncate recon to ref length before any time-aligned metric.
     n = min(ref.size(-1), recon.size(-1))
     ref_trim = ref[..., :n]
     recon_trim = recon[..., :n]
@@ -36,17 +37,18 @@ def run_one(adapter: BaseAdapter, wav_path: Path, metric_fns: dict[str, Any],
     for name, fn in metric_fns.items():
         try:
             out.metrics[name] = float(fn(ref_trim, recon_trim))
-        except Exception as e:  # don't kill the run if one metric fails
+        except Exception as e:
             out.metrics[name] = float("nan")
-            print(f"  ! {info.name}:{wav_path.name} metric {name} failed: {e}")
+            log.warning("%s / %s: metric %s failed: %s", info.name, wav_path.name, name, e)
     return out
 
 
 def run(adapters: list[BaseAdapter], samples: Iterable[Path],
-        metric_fns: dict[str, Any]) -> list[SampleResult]:
+        metric_fns: dict[str, Any], max_seconds: float | None = None) -> list[SampleResult]:
+    samples = list(samples)
     results = []
     for adapter in adapters:
-        print(f"[{adapter.info.name}]")
+        log.info("[%s] %d samples", adapter.info.name, len(samples))
         for p in samples:
-            results.append(run_one(adapter, Path(p), metric_fns))
+            results.append(run_one(adapter, Path(p), metric_fns, max_seconds=max_seconds))
     return results
