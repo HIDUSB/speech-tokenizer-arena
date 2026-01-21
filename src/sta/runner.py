@@ -44,9 +44,28 @@ def run_one(adapter: BaseAdapter, wav_path: Path, metric_fns: dict[str, Any],
 
 
 def run(adapters: list[BaseAdapter], samples: Iterable[Path],
-        metric_fns: dict[str, Any], max_seconds: float | None = None) -> list[SampleResult]:
+        metric_fns: dict[str, Any], max_seconds: float | None = None,
+        progress: bool = True) -> list[SampleResult]:
     samples = list(samples)
     results = []
+    total = len(adapters) * len(samples)
+
+    if progress:
+        try:
+            from rich.progress import Progress, BarColumn, TimeElapsedColumn
+
+            with Progress("[{task.description}]", BarColumn(), "{task.completed}/{task.total}",
+                          TimeElapsedColumn()) as bar:
+                for adapter in adapters:
+                    task = bar.add_task(adapter.info.name, total=len(samples))
+                    for p in samples:
+                        results.append(run_one(adapter, Path(p), metric_fns,
+                                                max_seconds=max_seconds))
+                        bar.update(task, advance=1)
+            return results
+        except ImportError:
+            log.info("rich not installed — falling back to plain logging")
+
     for adapter in adapters:
         log.info("[%s] %d samples", adapter.info.name, len(samples))
         for p in samples:
