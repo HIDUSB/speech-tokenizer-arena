@@ -18,11 +18,16 @@ def _build_parser() -> argparse.ArgumentParser:
 
     r = sub.add_parser("run", help="Run the benchmark")
     r.add_argument("--audio-dir", type=Path, required=True,
-                   help="Directory with .wav samples")
+                   help="Directory containing .wav / .flac samples")
     r.add_argument("--codec", action="append", default=[],
-                   help="Codec name (can be repeated). Default = all registered.")
-    r.add_argument("--device", default="cpu")
-    r.add_argument("--out", type=Path, default=Path("outputs/results.json"))
+                   help=f"Codec name, repeatable. Available: {', '.join(ADAPTER_REGISTRY)}. "
+                        "Default = all registered.")
+    r.add_argument("--device", default="cpu",
+                   help="Torch device: cpu | cuda | cuda:0 | mps")
+    r.add_argument("--out", type=Path, default=Path("outputs/results.json"),
+                   help="Output JSON path (summary.md is written alongside it)")
+    r.add_argument("--max-seconds", type=float, default=None,
+                   help="Crop each clip to this many seconds (default: no crop)")
     return p
 
 
